@@ -10,6 +10,7 @@ use rp2040_hal as hal;
 use usb_device::class_prelude::*;
 use usb_device::prelude::*;
 use usb_switch::{WupClass, WupReport};
+use embedded_hal::digital::v2::OutputPin;
 
 #[link_section = ".boot2"]
 #[used]
@@ -43,9 +44,19 @@ fn main() -> ! {
     );
 
     let _gp0 = pins.gpio0.into_pull_up_input();
-    let _gp1 = pins.gpio1.into_pull_up_input();
-    let _gp2 = pins.gpio2.into_pull_up_input();
-    let _gp3 = pins.gpio3.into_pull_up_input();
+    let _gp1 = pins.gpio2.into_pull_up_input();
+    let _gp2 = pins.gpio4.into_pull_up_input();
+    let _gp3 = pins.gpio6.into_pull_up_input();
+
+    let mut led_0 = pins.gpio1.into_push_pull_output();
+    let mut led_1 = pins.gpio3.into_push_pull_output();
+    let mut led_2 = pins.gpio5.into_push_pull_output();
+    let mut led_3 = pins.gpio7.into_push_pull_output();
+
+    let _ = led_0.set_low();
+    let _ = led_1.set_low();
+    let _ = led_2.set_low();
+    let _ = led_3.set_low();
 
     let usb_bus = hal::usb::UsbBus::new(
         pac.USBCTRL_REGS,
@@ -84,8 +95,23 @@ fn main() -> ! {
             for i in 0..4 {
                 if let Some(data) = joybus::poll_controller(PORT_PINS[i]) {
                     report.update_port(i, &data);
+
+                    match i {
+                        0 => { let _ = led_0.set_high(); }
+                        1 => { let _ = led_1.set_high(); }
+                        2 => { let _ = led_2.set_high(); }
+                        3 => { let _ = led_3.set_high(); }
+                        _ => {}
+                    }
                 } else {
                     report.disconnect_port(i);
+                    match i {
+                        0 => { let _ = led_0.set_low(); }
+                        1 => { let _ = led_1.set_low(); }
+                        2 => { let _ = led_2.set_low(); }
+                        3 => { let _ = led_3.set_low(); }
+                        _ => {}
+                    }
                 }
 
                 usb_dev.poll(&mut [&mut nintendo_class]);
