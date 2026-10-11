@@ -75,9 +75,9 @@ impl<'a, B: UsbBus> WupClass<'a, B> {
     pub fn new(alloc: &'a UsbBusAllocator<B>) -> Self {
         Self {
             iface: alloc.interface(),
-            ep_in: alloc.interrupt(37, 8),
-            _dummy_out: alloc.interrupt(1, 8),
-            ep_out: alloc.interrupt(5, 8),
+            ep_in: alloc.interrupt(37, 1),
+            _dummy_out: alloc.interrupt(1, 1),
+            ep_out: alloc.interrupt(5, 1),
         }
     }
 

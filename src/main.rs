@@ -16,7 +16,6 @@ use embedded_hal::digital::v2::OutputPin;
 #[used]
 pub static BOOT2: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
 const PORT_PINS: [u32; 4] = [1 << 6, 1 << 4, 1 << 2, 1 << 0];
-const LED_PINS: [u32; 4] = [1 << 1, 1 << 3, 1 << 5, 1 << 7];
 
 #[hal::entry]
 fn main() -> ! {
@@ -90,7 +89,7 @@ fn main() -> ! {
 
         let now = timer.timerawl().read().bits();
 
-        if now.wrapping_sub(last_poll) >= 8_000 {
+        if now.wrapping_sub(last_poll) >= 1_000 {
             last_poll = now;
 
             for i in 0..4 {
