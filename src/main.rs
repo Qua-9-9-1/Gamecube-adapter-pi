@@ -5,7 +5,10 @@ mod joybus;
 mod usb_switch;
 
 use embedded_hal::digital::v2::OutputPin;
+use hal::gpio::{FunctionPio0, PullUp};
 use hal::pac;
+use hal::pio::PIOExt;
+use joybus::{ControllerPort, JoybusPort};
 use panic_halt as _;
 use rp2040_hal as hal;
 use usb_device::class_prelude::*;
@@ -16,7 +19,7 @@ use usb_switch::{WupClass, WupReport};
 #[link_section = ".boot2"]
 #[used]
 pub static BOOT2: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
-const PORT_PINS: [u32; 4] = [1 << 6, 1 << 4, 1 << 2, 1 << 0];
+const PORT_PINS: [u8; 4] = [6, 4, 2, 0];
 const MAX_FAILED_POLLS: u8 = 10;
 
 #[hal::entry]
@@ -45,10 +48,19 @@ fn main() -> ! {
         &mut pac.RESETS,
     );
 
-    let _gp0 = pins.gpio0.into_pull_up_input();
-    let _gp1 = pins.gpio2.into_pull_up_input();
-    let _gp2 = pins.gpio4.into_pull_up_input();
-    let _gp3 = pins.gpio6.into_pull_up_input();
+    let _gp0 = pins.gpio0.reconfigure::<FunctionPio0, PullUp>();
+    let _gp1 = pins.gpio2.reconfigure::<FunctionPio0, PullUp>();
+    let _gp2 = pins.gpio4.reconfigure::<FunctionPio0, PullUp>();
+    let _gp3 = pins.gpio6.reconfigure::<FunctionPio0, PullUp>();
+
+    let (mut pio, sm0, sm1, sm2, sm3) = pac.PIO0.split(&mut pac.RESETS);
+    let program = pio.install(&joybus::program()).ok().unwrap();
+    let mut port_0 = JoybusPort::new(unsafe { program.share() }, sm0, PORT_PINS[0]);
+    let mut port_1 = JoybusPort::new(unsafe { program.share() }, sm1, PORT_PINS[1]);
+    let mut port_2 = JoybusPort::new(unsafe { program.share() }, sm2, PORT_PINS[2]);
+    let mut port_3 = JoybusPort::new(program, sm3, PORT_PINS[3]);
+    let mut ports: [&mut dyn ControllerPort; 4] =
+        [&mut port_0, &mut port_1, &mut port_2, &mut port_3];
 
     let mut leds = [
         pins.gpio7.into_push_pull_output().into_dyn_pin(),
@@ -99,8 +111,19 @@ fn main() -> ! {
         if now.wrapping_sub(last_poll) >= 1_000 {
             last_poll = now;
 
-            for i in 0..4 {
-                if let Some(data) = joybus::poll_controller(PORT_PINS[i]) {
+            for port in &mut ports {
+                port.start_poll();
+            }
+
+            while timer.timerawl().read().bits().wrapping_sub(now) < joybus::POLL_TIMEOUT_US {
+                usb_dev.poll(&mut [&mut nintendo_class]);
+                if ports.iter_mut().all(|port| port.is_ready()) {
+                    break;
+                }
+            }
+
+            for (i, port) in ports.iter_mut().enumerate() {
+                if let Some(data) = port.read() {
                     failed_polls[i] = 0;
                     report.update_port(i, &data);
                     let _ = leds[i].set_high();
@@ -110,8 +133,6 @@ fn main() -> ! {
                     report.disconnect_port(i);
                     let _ = leds[i].set_low();
                 }
-
-                usb_dev.poll(&mut [&mut nintendo_class]);
             }
 
             if usb_dev.state() == UsbDeviceState::Configured {

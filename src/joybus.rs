@@ -1,4 +1,18 @@
-use rp2040_hal::pac;
+use rp2040_hal::pio::{
+    InstalledProgram, PIOBuilder, PIOExt, PinDir, PinState, Running, Rx, ShiftDirection,
+    StateMachine, StateMachineIndex, Tx, UninitStateMachine,
+};
+
+pub const POLL_TIMEOUT_US: u32 = 500;
+
+// 125 MHz / 15.625 = 8 MHz, so 8 PIO cycles per microsecond
+const CLOCK_DIVISOR: (u16, u8) = (15, 160);
+const COMMAND_BITS: u8 = 25;
+// 0x40 0x03 0x00 followed by the stop bit, left aligned
+const POLL_COMMAND: u32 = 0x4003_0080;
+const RESPONSE_BITS: u32 = 64;
+const STOP_BIT: u32 = 1;
+const RESPONSE_WORDS: usize = 3;
 
 pub struct ControllerData {
     pub buttons_1: u8,
@@ -11,129 +25,111 @@ pub struct ControllerData {
     pub r_analog: u8,
 }
 
-#[link_section = ".data"]
-#[inline(always)]
-fn wait_us(us: u32) {
-    unsafe {
-        let timer = &*pac::TIMER::PTR;
-        let start = timer.timerawl().read().bits();
-        while timer.timerawl().read().bits().wrapping_sub(start) < us {}
-    }
+pub trait ControllerPort {
+    fn start_poll(&mut self);
+    fn is_ready(&mut self) -> bool;
+    fn read(&mut self) -> Option<ControllerData>;
 }
 
-macro_rules! pull_low {
-    ($pin_mask:expr) => {
-        unsafe {
-            let sio = &*pac::SIO::PTR;
-            sio.gpio_out_clr().write(|w| w.bits($pin_mask));
-            sio.gpio_oe_set().write(|w| w.bits($pin_mask));
-        }
-    };
+pub struct JoybusPort<P: PIOExt, SM: StateMachineIndex> {
+    sm: StateMachine<(P, SM), Running>,
+    rx: Rx<(P, SM)>,
+    tx: Tx<(P, SM)>,
+    response: [u32; RESPONSE_WORDS],
+    received: usize,
 }
 
-macro_rules! float_high {
-    ($pin_mask:expr) => {
-        unsafe {
-            let sio = &*pac::SIO::PTR;
-            sio.gpio_oe_clr().write(|w| w.bits($pin_mask));
-        }
-    };
+pub fn program() -> pio::Program<32> {
+    pio_proc::pio_asm!(
+        ".wrap_target",
+        "    pull block",
+        "tx_bit:",
+        "    set pindirs, 1 [7]",
+        "    out pindirs, 1 [15]",
+        "    set pindirs, 0 [6]",
+        "    jmp !osre tx_bit",
+        "    pull block",
+        "    mov x, osr",
+        "rx_bit:",
+        "    wait 0 pin 0 [15]",
+        "    in pins, 1",
+        "    wait 1 pin 0",
+        "    jmp x-- rx_bit",
+        "    wait 0 pin 0 [19]",
+        "    in pins, 1",
+        "    push block",
+        ".wrap",
+    )
+    .program
 }
 
-#[link_section = ".data"]
-#[inline(never)]
-fn send_bit(pin_mask: u32, bit: bool) {
-    pull_low!(pin_mask);
-    if bit {
-        wait_us(1);
-        float_high!(pin_mask);
-        wait_us(3);
-    } else {
-        wait_us(3);
-        float_high!(pin_mask);
-        wait_us(1);
-    }
-}
+impl<P: PIOExt, SM: StateMachineIndex> JoybusPort<P, SM> {
+    pub fn new(program: InstalledProgram<P>, sm: UninitStateMachine<(P, SM)>, pin: u8) -> Self {
+        let (mut sm, rx, tx) = PIOBuilder::from_installed_program(program)
+            .set_pins(pin, 1)
+            .out_pins(pin, 1)
+            .in_pin_base(pin)
+            .clock_divisor_fixed_point(CLOCK_DIVISOR.0, CLOCK_DIVISOR.1)
+            .out_shift_direction(ShiftDirection::Left)
+            .pull_threshold(COMMAND_BITS)
+            .in_shift_direction(ShiftDirection::Left)
+            .autopush(true)
+            .build(sm);
+        sm.set_pins([(pin, PinState::Low)]);
+        sm.set_pindirs([(pin, PinDir::Input)]);
 
-#[link_section = ".data"]
-#[inline(never)]
-fn send_byte(pin_mask: u32, mut byte: u8) {
-    for _ in 0..8 {
-        send_bit(pin_mask, (byte & 0x80) != 0);
-        byte <<= 1;
-    }
-}
-
-#[link_section = ".data"]
-#[inline(always)]
-fn wait_for_level(
-    sio: &pac::sio::RegisterBlock,
-    timer: &pac::timer::RegisterBlock,
-    pin_mask: u32,
-    high: bool,
-    timeout_us: u32,
-) -> bool {
-    let start = timer.timerawl().read().bits();
-    loop {
-        let is_high = (sio.gpio_in().read().bits() & pin_mask) != 0;
-        if is_high == high {
-            return true;
-        }
-        if timer.timerawl().read().bits().wrapping_sub(start) >= timeout_us {
-            return false;
+        Self {
+            sm: sm.start(),
+            rx,
+            tx,
+            response: [0; RESPONSE_WORDS],
+            received: 0,
         }
     }
 }
 
-#[link_section = ".data"]
-pub fn poll_controller(pin_mask: u32) -> Option<ControllerData> {
-    cortex_m::interrupt::free(|_| {
-        let timer = unsafe { &*pac::TIMER::PTR };
-        let sio = unsafe { &*pac::SIO::PTR };
+impl<P: PIOExt, SM: StateMachineIndex> ControllerPort for JoybusPort<P, SM> {
+    fn start_poll(&mut self) {
+        self.received = 0;
+        // The program drives the line low when it shifts out a 1
+        self.tx.write(!POLL_COMMAND);
+        self.tx.write(RESPONSE_BITS - 1);
+    }
 
-        send_byte(pin_mask, 0x40);
-        send_byte(pin_mask, 0x03);
-        send_byte(pin_mask, 0x00);
-        send_bit(pin_mask, true);
+    fn is_ready(&mut self) -> bool {
+        while self.received < RESPONSE_WORDS {
+            let Some(word) = self.rx.read() else {
+                return false;
+            };
+            self.response[self.received] = word;
+            self.received += 1;
+        }
+        true
+    }
 
-        float_high!(pin_mask);
-
-        let mut bytes = [0u8; 8];
-
-        for byte_idx in 0..8 {
-            let mut current_byte = 0u8;
-            for _ in 0..8 {
-                if !wait_for_level(sio, timer, pin_mask, false, 50) {
-                    return None;
-                }
-
-                wait_us(2);
-
-                let is_low = (sio.gpio_in().read().bits() & pin_mask) == 0;
-                let bit_value = if is_low { 0 } else { 1 };
-
-                current_byte = (current_byte << 1) | bit_value;
-
-                if !wait_for_level(sio, timer, pin_mask, true, 15) {
-                    return None;
-                }
-            }
-            bytes[byte_idx] = current_byte;
+    fn read(&mut self) -> Option<ControllerData> {
+        if !self.is_ready() {
+            self.sm.restart();
+            self.sm.clear_fifos();
+            return None;
         }
 
-        if bytes[1] & 0x80 == 0 {
+        let high = self.response[0].to_be_bytes();
+        let low = self.response[1].to_be_bytes();
+
+        if self.response[2] != STOP_BIT || high[1] & 0x80 == 0 {
             return None;
         }
 
         Some(ControllerData {
-            buttons_1: bytes[0],
-            buttons_2: bytes[1],
-            stick_x: bytes[2],
-            stick_y: bytes[3],
-            c_stick_x: bytes[4],
-            c_stick_y: bytes[5],
-            l_analog: bytes[6],
-            r_analog: bytes[7],
+            buttons_1: high[0],
+            buttons_2: high[1],
+            stick_x: high[2],
+            stick_y: high[3],
+            c_stick_x: low[0],
+            c_stick_y: low[1],
+            l_analog: low[2],
+            r_analog: low[3],
         })
-    })
+    }
 }
