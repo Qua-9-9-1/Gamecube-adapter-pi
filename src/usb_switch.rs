@@ -1,8 +1,10 @@
 use usb_device::class_prelude::*;
+use usb_device::endpoint::EndpointAddress;
 use usb_device::Result;
 
 const WUP_REPORT_SIZE: usize = 37;
 const HID_REPORT_DESCRIPTOR_SIZE: u16 = 28;
+const COMMAND_SIZE: usize = 5;
 const CONNECTED_PORT: u8 = 0x10;
 
 #[repr(C, packed)]
@@ -77,7 +79,7 @@ impl<'a, B: UsbBus> WupClass<'a, B> {
             iface: alloc.interface(),
             ep_in: alloc.interrupt(37, 1),
             _dummy_out: alloc.interrupt(1, 1),
-            ep_out: alloc.interrupt(5, 1),
+            ep_out: alloc.interrupt(COMMAND_SIZE as u16, 1),
         }
     }
 
@@ -112,6 +114,13 @@ impl<B: UsbBus> UsbClass<B> for WupClass<'_, B> {
         writer.endpoint(&self.ep_in)?;
         writer.endpoint(&self.ep_out)?;
         Ok(())
+    }
+
+    fn endpoint_out(&mut self, addr: EndpointAddress) {
+        if addr == self.ep_out.address() {
+            let mut command = [0u8; COMMAND_SIZE];
+            let _ = self.ep_out.read(&mut command);
+        }
     }
 
     fn control_in(&mut self, xfer: ControlIn<B>) {
