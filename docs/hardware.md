@@ -4,14 +4,14 @@
 
 Each GameCube controller uses a single-wire 3.3 V DATA signal and a common ground.
 
-| Port | RP2040 GPIO |
-| --- | ---: |
-| 1 | GPIO 0 |
-| 2 | GPIO 1 |
-| 3 | GPIO 2 |
-| 4 | GPIO 3 |
+| Port | DATA | Connection LED |
+| --- | ---: | ---: |
+| 1 | GPIO 6 | GPIO 7 |
+| 2 | GPIO 4 | GPIO 5 |
+| 3 | GPIO 2 | GPIO 3 |
+| 4 | GPIO 0 | GPIO 1 |
 
-The GPIOs are used as high-impedance inputs or low outputs. The firmware must never actively drive the DATA line high.
+The DATA GPIOs are used as high-impedance inputs or low outputs. The firmware must never actively drive the DATA line high.
 
 ## Pull-up resistors
 

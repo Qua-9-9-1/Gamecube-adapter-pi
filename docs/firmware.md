@@ -3,27 +3,24 @@
 ## Active modules
 
 - `main.rs` initializes clocks, GPIO, USB, and the polling schedule.
-- `joybus.rs` sends the Joybus command and decodes the eight-byte response.
+- `joybus.rs` contains the PIO program that sends the Joybus command and reads the eight-byte response.
 - `usb_switch.rs` exposes the WUP-028 descriptor, endpoints, and 37-byte report.
-
-`usb_hid.rs` contains the legacy PC HID descriptor and is not used by the current Switch binary.
 
 ## Main loop
 
-The USB report is updated every 8 ms at 125 Hz. Each cycle polls the four GPIO lines, marks absent controllers as disconnected, and sends a WUP report.
+The USB report is updated every 1 ms. Each cycle starts the four Joybus transactions together, services USB while they run, then queues a WUP report. Ports that have not answered after 500 microseconds count as a failed poll.
 
-USB is serviced before the cycle, between Joybus transactions, and after the report is queued. This reduces the time a USB request waits for controller communication to finish.
+A port keeps its last valid data after a failed poll. It is marked as disconnected after more than 10 consecutive failures.
 
 ## Joybus timing
 
-Timing-critical functions are placed in SRAM with `link_section = ".data"`. Each transaction runs in a critical section so interrupts cannot alter the 1, 2, and 3 microsecond timing windows.
+Each port uses one PIO0 state machine running at 8 MHz, which gives 125 ns of resolution. Bits are sampled 2 microseconds after the falling edge and the stop bit is checked. Interrupts stay enabled during transactions.
 
-Receive waits use hardware-timer deadlines. A disconnected controller therefore cannot block the loop for an arbitrary number of iterations.
+A state machine that did not receive a full response is restarted before the next poll.
 
 ## Known limitations
 
-- The four ports are polled sequentially.
-- Bit-banging uses the CPU during each transaction.
-- PIO and DMA are not currently used for Joybus.
-- Rumble and USB output reports are not yet forwarded to controllers.
+- The report read by the host can be as old as the host polling interval.
+- The controller initialization sequence (`0x00`, `0x41`) is not sent, so WaveBird receivers may not answer.
+- Rumble commands are not forwarded to controllers.
 - The USB descriptor should not be changed without comparing it against a compatible adapter capture.

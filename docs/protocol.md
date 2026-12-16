@@ -50,10 +50,12 @@ Each port contains:
 | 7 | analog L trigger |
 | 8 | analog R trigger |
 
-Reports are sent every 8 ms.
+Reports are prepared every 1 ms. The host decides when it reads them.
 
 ## USB initialization
 
-The interface is exposed as a HID class 3 interface. The firmware responds to the embedded HID report descriptor and accepts the control request used by WUP-028-compatible adapters. The reserved output endpoint provides the endpoint numbering expected by the Switch.
+The interface is exposed as a HID class 3 interface. The firmware answers the standard HID descriptor requests and the HID class requests (GET/SET_REPORT, GET/SET_IDLE, GET/SET_PROTOCOL). Commands received on the OUT endpoint (`0x13` initialization, `0x11` rumble) are acknowledged and ignored.
+
+The 214-byte HID report descriptor was cross-checked between two public WUP-028 implementations. The device and configuration descriptors follow a public `lsusb` dump of an official adapter, except for the product string, the missing serial number, and `bInterval` (1 instead of 8). The reserved output endpoint provides the endpoint numbering expected by the Switch.
 
 Details that have not been confirmed against an official or Mayflash USB capture are documented as compatibility behavior, not as official Nintendo specifications.

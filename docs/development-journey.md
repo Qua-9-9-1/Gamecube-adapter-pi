@@ -10,7 +10,7 @@ Switch compatibility depends on several details being correct at the same time:
 - HID interface and report descriptor;
 - endpoints and polling intervals;
 - control requests;
-- 37-byte reports sent at 125 Hz.
+- 37-byte reports.
 
 These parts should remain stable during Joybus performance work.
 
@@ -18,16 +18,17 @@ These parts should remain stable during Joybus performance work.
 
 - four GPIO controller ports;
 - multi-port WUP report;
-- hardware-timer-based Joybus timeouts;
-- USB servicing between transactions;
+- parallel Joybus acquisition with PIO;
+- USB servicing during transactions;
+- USB descriptors and HID requests aligned with the WUP-028;
 - conversion of GameCube buttons and axes to WUP-028 format.
 
 ## Remaining work
 
-- measure cycle duration with a logic analyzer;
-- incrementally replace bit-banging with a PIO state machine;
-- evaluate DMA after PIO timing is validated;
-- implement rumble and USB output reports;
+- validate the PIO timing with a logic analyzer;
+- synchronize Joybus polling with host reads;
+- send the controller initialization sequence;
+- implement rumble;
 - add host-side tests for report conversion.
 
 Compatibility claims should be backed by hardware testing or a USB capture from the target adapter.

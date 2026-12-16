@@ -3,21 +3,21 @@
 ## Prerequisites
 
 - Rust and Cargo
-- The `thumbv6m-none-eabi` target
+- GNU Make (optional)
 - `elf2uf2-rs` for automatic flashing
 - An RP2040 board in USB device mode
 
+The `thumbv6m-none-eabi` target is installed automatically from `rust-toolchain.toml`. Install the UF2 runner with:
+
 ```bash
-rustup target add thumbv6m-none-eabi
-cargo install elf2uf2-rs
+make setup
 ```
 
 ## Build
 
 ```bash
-cargo fmt --check
-cargo check --target thumbv6m-none-eabi
-cargo build --release --target thumbv6m-none-eabi
+make
+make check
 ```
 
 The release binary is written to `target/thumbv6m-none-eabi/release/`.
@@ -28,7 +28,7 @@ The release binary is written to `target/thumbv6m-none-eabi/release/`.
 2. Run:
 
 ```bash
-cargo run --release
+make flash
 ```
 
 3. Reconnect the board without holding BOOTSEL.
@@ -51,13 +51,4 @@ Open the controller-order screen. The firmware uses USB identity `057e:0337` and
 
 ## PC verification
 
-On Windows, open `joy.cpl`, then configure the device in Dolphin or Ryujinx.
-
-On Linux:
-
-```bash
-ls -l /dev/input/js*
-jstest /dev/input/js0
-```
-
-`WGInput`, `SDL`, and `DInput` may represent the same Windows device through different APIs. In Dolphin, select one backend for each controller.
+The HID descriptor matches the WUP-028, which is not a standard gamepad: `joy.cpl` and `jstest` are not expected to show its axes and buttons. Use an application that supports the GameCube adapter directly, such as Dolphin.
