@@ -1,0 +1,15 @@
+{
+  "name": "gc-adapter-emulator-tests",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "pretest": "node bootrom.js",
+    "test": "node --test firmware.test.js"
+  },
+  "devDependencies": {
+    "rp2040js": "1.4.4"
+  }
+}
