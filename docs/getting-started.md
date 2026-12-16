@@ -4,6 +4,7 @@
 
 - Rust and Cargo
 - GNU Make (optional)
+- Node.js 20 or later, only to run the tests
 - `elf2uf2-rs` for automatic flashing
 - An RP2040 board in USB device mode
 
@@ -18,6 +19,7 @@ make setup
 ```bash
 make
 make check
+make test
 ```
 
 The release binary is written to `target/thumbv6m-none-eabi/release/`.

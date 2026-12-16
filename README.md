@@ -34,6 +34,7 @@ The Rust target is installed automatically by `rustup` from `rust-toolchain.toml
 make setup   # install elf2uf2-rs, only needed once to flash
 make         # build the firmware
 make check   # formatting and lints
+make test    # run the firmware in an emulator, requires Node.js
 ```
 
 Without `make`, run the matching `cargo` commands from the `Makefile`.
@@ -46,6 +47,8 @@ To flash with `elf2uf2-rs`:
 
 ## Testing
 
+`make test` runs the firmware in an RP2040 emulator with simulated controllers and USB host. See [Testing](docs/testing.md).
+
 On Nintendo Switch, open the controller-order screen. The device should be detected as a GameCube controller adapter.
 
 The HID descriptor matches the WUP-028, which is not a standard gamepad: `joy.cpl` and `jstest` are not expected to show its axes and buttons. Use an application that supports the GameCube adapter directly, such as Dolphin.
@@ -56,6 +59,7 @@ The HID descriptor matches the WUP-028, which is not a standard gamepad: `joy.cp
 - [Firmware architecture](docs/firmware.md)
 - [Protocols](docs/protocol.md)
 - [Hardware and wiring](docs/hardware.md)
+- [Testing](docs/testing.md)
 - [Technical history](docs/development-journey.md)
 
 ## License

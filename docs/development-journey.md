@@ -21,14 +21,14 @@ These parts should remain stable during Joybus performance work.
 - parallel Joybus acquisition with PIO;
 - USB servicing during transactions;
 - USB descriptors and HID requests aligned with the WUP-028;
-- conversion of GameCube buttons and axes to WUP-028 format.
+- conversion of GameCube buttons and axes to WUP-028 format;
+- emulator tests of the complete firmware.
 
 ## Remaining work
 
 - validate the PIO timing with a logic analyzer;
 - synchronize Joybus polling with host reads;
 - send the controller initialization sequence;
-- implement rumble;
-- add host-side tests for report conversion.
+- implement rumble.
 
 Compatibility claims should be backed by hardware testing or a USB capture from the target adapter.
