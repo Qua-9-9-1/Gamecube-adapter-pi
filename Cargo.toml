@@ -16,4 +16,3 @@ pio = "0.2"
 pio-proc = "0.2"
 
 usb-device = "0.3"
-usbd-hid = "0.8"
