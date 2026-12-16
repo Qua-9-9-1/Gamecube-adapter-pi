@@ -4,13 +4,13 @@
 mod joybus;
 mod usb_switch;
 
+use embedded_hal::digital::v2::OutputPin;
 use hal::pac;
 use panic_halt as _;
 use rp2040_hal as hal;
 use usb_device::class_prelude::*;
 use usb_device::prelude::*;
 use usb_switch::{WupClass, WupReport};
-use embedded_hal::digital::v2::OutputPin;
 
 #[link_section = ".boot2"]
 #[used]
@@ -97,19 +97,35 @@ fn main() -> ! {
                     report.update_port(i, &data);
 
                     match i {
-                        0 => { let _ = led_0.set_high(); }
-                        1 => { let _ = led_1.set_high(); }
-                        2 => { let _ = led_2.set_high(); }
-                        3 => { let _ = led_3.set_high(); }
+                        0 => {
+                            let _ = led_0.set_high();
+                        }
+                        1 => {
+                            let _ = led_1.set_high();
+                        }
+                        2 => {
+                            let _ = led_2.set_high();
+                        }
+                        3 => {
+                            let _ = led_3.set_high();
+                        }
                         _ => {}
                     }
                 } else {
                     report.disconnect_port(i);
                     match i {
-                        0 => { let _ = led_0.set_low(); }
-                        1 => { let _ = led_1.set_low(); }
-                        2 => { let _ = led_2.set_low(); }
-                        3 => { let _ = led_3.set_low(); }
+                        0 => {
+                            let _ = led_0.set_low();
+                        }
+                        1 => {
+                            let _ = led_1.set_low();
+                        }
+                        2 => {
+                            let _ = led_2.set_low();
+                        }
+                        3 => {
+                            let _ = led_3.set_low();
+                        }
                         _ => {}
                     }
                 }
