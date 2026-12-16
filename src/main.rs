@@ -17,6 +17,7 @@ use usb_switch::{WupClass, WupReport};
 #[used]
 pub static BOOT2: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
 const PORT_PINS: [u32; 4] = [1 << 6, 1 << 4, 1 << 2, 1 << 0];
+const MAX_FAILED_POLLS: u8 = 10;
 
 #[hal::entry]
 fn main() -> ! {
@@ -86,6 +87,7 @@ fn main() -> ! {
         .build();
 
     let mut report = WupReport::new();
+    let mut failed_polls = [MAX_FAILED_POLLS; 4];
     let timer = unsafe { &*rp2040_hal::pac::TIMER::PTR };
     let mut last_poll = timer.timerawl().read().bits();
 
@@ -99,8 +101,11 @@ fn main() -> ! {
 
             for i in 0..4 {
                 if let Some(data) = joybus::poll_controller(PORT_PINS[i]) {
+                    failed_polls[i] = 0;
                     report.update_port(i, &data);
                     let _ = leds[i].set_high();
+                } else if failed_polls[i] < MAX_FAILED_POLLS {
+                    failed_polls[i] += 1;
                 } else {
                     report.disconnect_port(i);
                     let _ = leds[i].set_low();
