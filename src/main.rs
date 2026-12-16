@@ -9,6 +9,7 @@ use hal::pac;
 use panic_halt as _;
 use rp2040_hal as hal;
 use usb_device::class_prelude::*;
+use usb_device::device::UsbRev;
 use usb_device::prelude::*;
 use usb_switch::{WupClass, WupReport};
 
@@ -73,10 +74,13 @@ fn main() -> ! {
             .manufacturer("Nintendo")
             .product("GameCube For Switch")])
         .unwrap()
+        .usb_rev(UsbRev::Usb200)
         .device_class(0x00)
         .device_release(0x0100)
         .max_packet_size_0(64)
         .unwrap()
+        .self_powered(true)
+        .supports_remote_wakeup(true)
         .max_power(500)
         .unwrap()
         .build();
