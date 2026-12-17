@@ -8,11 +8,7 @@
 - `elf2uf2-rs` for automatic flashing
 - An RP2040 board in USB device mode
 
-The `thumbv6m-none-eabi` target is installed automatically from `rust-toolchain.toml`. Install the UF2 runner with:
-
-```bash
-make setup
-```
+The `thumbv6m-none-eabi` target is installed automatically from `rust-toolchain.toml`. `make flash` installs the UF2 runner when it is missing.
 
 ## Build
 
@@ -35,7 +31,7 @@ make flash
 
 3. Reconnect the board without holding BOOTSEL.
 
-The Cargo configuration uses `elf2uf2-rs -d` as its runner.
+The Cargo configuration uses `elf2uf2-rs -d` as its runner. If the board is not found, run `make uf2` and copy `gc-adapter-rp2040.uf2` to the `RPI-RP2` drive.
 
 ## Hardware checks
 

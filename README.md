@@ -31,7 +31,6 @@ Rumble motors require an appropriate power supply. Do not connect their power li
 The Rust target is installed automatically by `rustup` from `rust-toolchain.toml`.
 
 ```bash
-make setup   # install elf2uf2-rs, only needed once to flash
 make         # build the firmware
 make check   # formatting and lints
 make test    # run the firmware in an emulator, requires Node.js
@@ -42,8 +41,10 @@ Without `make`, run the matching `cargo` commands from the `Makefile`.
 To flash with `elf2uf2-rs`:
 
 1. Hold the BOOTSEL button while connecting the board.
-2. Run `make flash`.
+2. Run `make flash`. The first run also installs `elf2uf2-rs`.
 3. Disconnect and reconnect the board normally.
+
+If `make flash` cannot find the board, run `make uf2` and copy `gc-adapter-rp2040.uf2` to the `RPI-RP2` drive.
 
 ## Testing
 

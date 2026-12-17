@@ -1,3 +1,4 @@
 target/
 node_modules/
 tests/emulator/bootrom.elf
+*.uf2
