@@ -17,7 +17,8 @@ The tests are in `tests/emulator`:
 
 They cover:
 
-- the USB device, configuration, string, HID, and report descriptors, compared byte for byte with the values validated on Nintendo Switch 2;
+- the USB device, configuration, string, HID, and report descriptors, compared byte for byte with the expected values;
+- the HID report descriptor structure required by the Windows HID driver and Dolphin;
 - HID class requests, the OUT endpoint, and recovery after a USB bus reset;
 - the 37-byte input report sent every millisecond;
 - button and axis conversion on the four ports;

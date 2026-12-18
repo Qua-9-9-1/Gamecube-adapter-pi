@@ -56,6 +56,8 @@ Reports are prepared every 1 ms. The host decides when it reads them.
 
 The interface is exposed as a HID class 3 interface. The firmware answers the standard HID descriptor requests and the HID class requests (GET/SET_REPORT, GET/SET_IDLE, GET/SET_PROTOCOL). Commands received on the OUT endpoint (`0x13` initialization, `0x11` rumble) are acknowledged and ignored.
 
-The 214-byte HID report descriptor was cross-checked between two public WUP-028 implementations. The device and configuration descriptors follow a public `lsusb` dump of an official adapter, except for the product string, the missing serial number, and `bInterval` (1 instead of 8). The reserved output endpoint provides the endpoint numbering expected by the Switch.
+The HID report descriptor is not the one of the official adapter. The official descriptor is rejected by the Windows HID driver and declares a 38-byte input report, so Dolphin can only use the official adapter after installing WinUSB with Zadig. This firmware declares one gamepad collection with the input report `0x21` (36 bytes after the report ID) and the output reports `0x11` (4 bytes) and `0x13` (1 byte), the same structure as joypad-os, which Windows accepts.
+
+The device and configuration descriptors follow a public `lsusb` dump of an official adapter, except for the product string, the missing serial number, and `bInterval` (1 instead of 8). The endpoints use the addresses of the official adapter: `0x81` for input reports and `0x02` for commands.
 
 Details that have not been confirmed against an official or Mayflash USB capture are documented as compatibility behavior, not as official Nintendo specifications.

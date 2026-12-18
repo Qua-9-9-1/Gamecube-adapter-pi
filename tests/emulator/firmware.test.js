@@ -11,31 +11,26 @@ const DEVICE_DESCRIPTOR = '12010002000000407e053703000101020001';
 const CONFIGURATION_DESCRIPTOR =
   '09022900010100e0fa' +
   '090400000203000000' +
-  '09211001000122d600' +
+  '092110010001224600' +
   '07058103250001' +
   '07050203050001';
-const HID_DESCRIPTOR = '09211001000122d600';
+const HID_DESCRIPTOR = '092110010001224600';
 const REPORT_DESCRIPTOR =
-  '05050900' +
-  [
-    [0x11, 0x05, 0x91],
-    [0x21, 0x25, 0x81],
-    [0x12, 0x01, 0x91],
-    [0x22, 0x19, 0x81],
-    [0x13, 0x01, 0x91],
-    [0x23, 0x02, 0x81],
-    [0x14, 0x01, 0x91],
-    [0x24, 0x02, 0x81],
-    [0x15, 0x01, 0x91],
-    [0x25, 0x02, 0x81],
-  ]
-    .map(([id, count, kind]) =>
-      Buffer.from([
-        0xa1, 0x01, 0x85, id, 0x19, 0x00, 0x2a, 0xff, 0x00, 0x15, 0x00, 0x26, 0xff, 0x00,
-        0x75, 0x08, 0x95, count, kind, 0x00, 0xc0,
-      ]).toString('hex'),
-    )
-    .join('');
+  '05010905a101' +
+  'a10385111900' + '2aff00150026ff00750895049100c0' +
+  'a103852106' + '00ff0901150026ff00750895248102c0' +
+  'a10385131900' + '2aff00150026ff00750895019100c0' +
+  'c0';
+const REPORT_DESCRIPTOR_SIZE = 70;
+const MAIN_INPUT = 0x80;
+const MAIN_OUTPUT = 0x90;
+const MAIN_COLLECTION = 0xa0;
+const MAIN_END_COLLECTION = 0xc0;
+const GLOBAL_REPORT_SIZE = 0x74;
+const GLOBAL_REPORT_ID = 0x84;
+const GLOBAL_REPORT_COUNT = 0x94;
+const LOCAL_USAGE = 0x08;
+const LOCAL_USAGE_MINIMUM = 0x18;
 
 const BUTTONS = [
   { name: 'A', input: [0x01, 0x00], report: [0x01, 0x00] },
@@ -64,6 +59,42 @@ function enumerate() {
 function stringDescriptor(index) {
   const descriptor = emulator.controlTransfer(0x80, 0x06, 0x0300 | index, 0x0409, 255);
   return descriptor.subarray(2).toString('utf16le');
+}
+
+function parseReportDescriptor(descriptor) {
+  const reports = new Map();
+  const topLevelCollections = [];
+  let depth = 0;
+  let reportId = 0;
+  let reportSize = 0;
+  let reportCount = 0;
+  let localUsages = 0;
+
+  for (let i = 0; i < descriptor.length; ) {
+    const prefix = descriptor[i];
+    const size = [0, 1, 2, 4][prefix & 0x03];
+    const tag = prefix & 0xfc;
+    const value = size ? descriptor.readUIntLE(i + 1, size) : 0;
+    i += 1 + size;
+
+    if (tag === GLOBAL_REPORT_ID) reportId = value;
+    if (tag === GLOBAL_REPORT_SIZE) reportSize = value;
+    if (tag === GLOBAL_REPORT_COUNT) reportCount = value;
+    if (tag === LOCAL_USAGE || tag === LOCAL_USAGE_MINIMUM) localUsages++;
+
+    if (tag === MAIN_INPUT || tag === MAIN_OUTPUT) {
+      const key = `${tag === MAIN_INPUT ? 'input' : 'output'}:${reportId}`;
+      reports.set(key, (reports.get(key) ?? 0) + (reportSize * reportCount) / 8);
+    }
+    if (tag === MAIN_COLLECTION) {
+      if (depth === 0) topLevelCollections.push({ usages: localUsages });
+      depth++;
+    }
+    if (tag === MAIN_END_COLLECTION) depth--;
+    if ((tag & 0x0c) === 0x00) localUsages = 0;
+  }
+
+  return { reports, topLevelCollections, depth };
 }
 
 function portOf(report, index) {
@@ -107,10 +138,24 @@ test('HID descriptor matches the WUP-028', () => {
   assert.equal(descriptor.toString('hex'), HID_DESCRIPTOR);
 });
 
-test('HID report descriptor matches the WUP-028 byte for byte', () => {
-  const descriptor = emulator.controlTransfer(0x81, 0x06, 0x2200, 0, 214);
-  assert.equal(descriptor.length, 214);
+test('HID report descriptor matches the expected bytes', () => {
+  const descriptor = emulator.controlTransfer(0x81, 0x06, 0x2200, 0, REPORT_DESCRIPTOR_SIZE);
+  assert.equal(descriptor.length, REPORT_DESCRIPTOR_SIZE);
   assert.equal(descriptor.toString('hex'), REPORT_DESCRIPTOR);
+});
+
+test('HID report descriptor is accepted by the Windows HID driver', () => {
+  const descriptor = emulator.controlTransfer(0x81, 0x06, 0x2200, 0, REPORT_DESCRIPTOR_SIZE);
+  const { reports, topLevelCollections, depth } = parseReportDescriptor(descriptor);
+
+  assert.equal(depth, 0);
+  assert.equal(topLevelCollections.length, 1);
+  assert.equal(topLevelCollections[0].usages, 1);
+  assert.deepEqual(Object.fromEntries(reports), {
+    'output:17': 4,
+    'input:33': INPUT_REPORT_SIZE - 1,
+    'output:19': 1,
+  });
 });
 
 test('HID class requests are handled', () => {
@@ -138,7 +183,7 @@ test('SET_REPORT commands are accepted', () => {
 
 test('requests for another interface are refused', () => {
   assert.equal(emulator.controlTransfer(0xa1, 0x03, 0, 5, 1), null);
-  assert.equal(emulator.controlTransfer(0x81, 0x06, 0x2200, 5, 214), null);
+  assert.equal(emulator.controlTransfer(0x81, 0x06, 0x2200, 5, REPORT_DESCRIPTOR_SIZE), null);
 });
 
 test('input reports are sent on the interrupt endpoint every millisecond', () => {
@@ -281,7 +326,7 @@ test('the adapter works again after a USB bus reset', () => {
   assert.ok(emulator.outEndpointArmed > armed);
   assert.deepEqual(emulator.port(3), [0x10, 0x02, 0x00, 9, 8, 7, 6, 5, 4]);
   assert.equal(
-    emulator.controlTransfer(0x81, 0x06, 0x2200, 0, 214).toString('hex'),
+    emulator.controlTransfer(0x81, 0x06, 0x2200, 0, REPORT_DESCRIPTOR_SIZE).toString('hex'),
     REPORT_DESCRIPTOR,
   );
 });
