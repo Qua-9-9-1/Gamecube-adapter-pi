@@ -1,11 +1,14 @@
 use usb_device::class_prelude::*;
 use usb_device::control::{Recipient, Request, RequestType};
-use usb_device::endpoint::EndpointAddress;
+use usb_device::endpoint::{Endpoint, EndpointAddress, EndpointDirection, EndpointType};
 use usb_device::Result;
 
 const WUP_REPORT_SIZE: usize = 37;
 const HID_REPORT_DESCRIPTOR_SIZE: u16 = 214;
 const COMMAND_SIZE: usize = 5;
+const ENDPOINT_IN_INDEX: usize = 1;
+const ENDPOINT_OUT_INDEX: usize = 2;
+const ENDPOINT_INTERVAL_MS: u8 = 1;
 const CONNECTED_PORT: u8 = 0x10;
 
 const DESCRIPTOR_TYPE_HID: u8 = 0x21;
@@ -85,7 +88,6 @@ impl WupReport {
 pub struct WupClass<'a, B: UsbBus> {
     iface: InterfaceNumber,
     ep_in: EndpointIn<'a, B>,
-    _dummy_out: EndpointOut<'a, B>,
     ep_out: EndpointOut<'a, B>,
     last_report: [u8; WUP_REPORT_SIZE],
     idle_rate: u8,
@@ -96,9 +98,8 @@ impl<'a, B: UsbBus> WupClass<'a, B> {
     pub fn new(alloc: &'a UsbBusAllocator<B>) -> Self {
         Self {
             iface: alloc.interface(),
-            ep_in: alloc.interrupt(37, 1),
-            _dummy_out: alloc.interrupt(1, 1),
-            ep_out: alloc.interrupt(COMMAND_SIZE as u16, 1),
+            ep_in: interrupt_endpoint(alloc, ENDPOINT_IN_INDEX, WUP_REPORT_SIZE),
+            ep_out: interrupt_endpoint(alloc, ENDPOINT_OUT_INDEX, COMMAND_SIZE),
             last_report: *WupReport::new().as_bytes(),
             idle_rate: 0,
             protocol: REPORT_PROTOCOL,
@@ -113,6 +114,21 @@ impl<'a, B: UsbBus> WupClass<'a, B> {
     fn is_interface_request(&self, req: &Request) -> bool {
         req.recipient == Recipient::Interface && req.index == u8::from(self.iface) as u16
     }
+}
+
+fn interrupt_endpoint<B: UsbBus, D: EndpointDirection>(
+    alloc: &UsbBusAllocator<B>,
+    index: usize,
+    size: usize,
+) -> Endpoint<'_, B, D> {
+    alloc
+        .alloc(
+            Some(EndpointAddress::from_parts(index, D::DIRECTION)),
+            EndpointType::Interrupt,
+            size as u16,
+            ENDPOINT_INTERVAL_MS,
+        )
+        .unwrap()
 }
 
 const HID_DESCRIPTOR: [u8; 7] = [

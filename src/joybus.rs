@@ -5,11 +5,10 @@ use rp2040_hal::pio::{
 
 pub const POLL_TIMEOUT_US: u32 = 500;
 
-// 125 MHz / 15.625 = 8 MHz, so 8 PIO cycles per microsecond
-const CLOCK_DIVISOR: (u16, u8) = (15, 160);
+const PIO_CLOCK_DIVISOR_8_MHZ: (u16, u8) = (15, 160);
 const COMMAND_BITS: u8 = 25;
-// 0x40 0x03 0x00 followed by the stop bit, left aligned
-const POLL_COMMAND: u32 = 0x4003_0080;
+const POLL_COMMAND_WITH_STOP_BIT: u32 = 0x4003_0080;
+const POLL_COMMAND_LINE_DRIVE: u32 = !POLL_COMMAND_WITH_STOP_BIT;
 const RESPONSE_BITS: u32 = 64;
 const STOP_BIT: u32 = 1;
 const RESPONSE_WORDS: usize = 3;
@@ -69,7 +68,7 @@ impl<P: PIOExt, SM: StateMachineIndex> JoybusPort<P, SM> {
             .set_pins(pin, 1)
             .out_pins(pin, 1)
             .in_pin_base(pin)
-            .clock_divisor_fixed_point(CLOCK_DIVISOR.0, CLOCK_DIVISOR.1)
+            .clock_divisor_fixed_point(PIO_CLOCK_DIVISOR_8_MHZ.0, PIO_CLOCK_DIVISOR_8_MHZ.1)
             .out_shift_direction(ShiftDirection::Left)
             .pull_threshold(COMMAND_BITS)
             .in_shift_direction(ShiftDirection::Left)
@@ -91,8 +90,7 @@ impl<P: PIOExt, SM: StateMachineIndex> JoybusPort<P, SM> {
 impl<P: PIOExt, SM: StateMachineIndex> ControllerPort for JoybusPort<P, SM> {
     fn start_poll(&mut self) {
         self.received = 0;
-        // The program drives the line low when it shifts out a 1
-        self.tx.write(!POLL_COMMAND);
+        self.tx.write(POLL_COMMAND_LINE_DRIVE);
         self.tx.write(RESPONSE_BITS - 1);
     }
 

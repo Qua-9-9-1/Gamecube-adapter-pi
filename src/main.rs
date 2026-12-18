@@ -21,11 +21,11 @@ use usb_switch::{WupClass, WupReport};
 pub static BOOT2: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
 const PORT_PINS: [u8; 4] = [6, 4, 2, 0];
 const MAX_FAILED_POLLS: u8 = 10;
+const POLL_PERIOD_US: u32 = 1_000;
 
 #[hal::entry]
 fn main() -> ! {
     let mut pac = pac::Peripherals::take().unwrap();
-    let _core = pac::CorePeripherals::take().unwrap();
 
     let mut watchdog = hal::Watchdog::new(pac.WATCHDOG);
     let clocks = hal::clocks::init_clocks_and_plls(
@@ -48,10 +48,12 @@ fn main() -> ! {
         &mut pac.RESETS,
     );
 
-    let _gp0 = pins.gpio0.reconfigure::<FunctionPio0, PullUp>();
-    let _gp1 = pins.gpio2.reconfigure::<FunctionPio0, PullUp>();
-    let _gp2 = pins.gpio4.reconfigure::<FunctionPio0, PullUp>();
-    let _gp3 = pins.gpio6.reconfigure::<FunctionPio0, PullUp>();
+    let _data_pins = (
+        pins.gpio6.reconfigure::<FunctionPio0, PullUp>(),
+        pins.gpio4.reconfigure::<FunctionPio0, PullUp>(),
+        pins.gpio2.reconfigure::<FunctionPio0, PullUp>(),
+        pins.gpio0.reconfigure::<FunctionPio0, PullUp>(),
+    );
 
     let (mut pio, sm0, sm1, sm2, sm3) = pac.PIO0.split(&mut pac.RESETS);
     let program = pio.install(&joybus::program()).ok().unwrap();
@@ -108,7 +110,7 @@ fn main() -> ! {
 
         let now = timer.timerawl().read().bits();
 
-        if now.wrapping_sub(last_poll) >= 1_000 {
+        if now.wrapping_sub(last_poll) >= POLL_PERIOD_US {
             last_poll = now;
 
             for port in &mut ports {
