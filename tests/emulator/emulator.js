@@ -37,8 +37,6 @@ function loadElf(file, base, memory) {
   }
 }
 
-// rp2040js runs PIO on a JS timer and ignores its delays. This replaces it with
-// a cycle-accurate step, called at the rate set by the clock divisor.
 function stepMachineAccurately(machine) {
   const checkWait = machine.checkWait.bind(machine);
   const restart = machine.restart.bind(machine);
@@ -153,7 +151,6 @@ class Emulator {
     }
   }
 
-  // Returns the data of a control transfer, or null when the request is refused
   controlTransfer(requestType, request, value, index, length) {
     while (!this.usbReset) {
       this.step();
@@ -173,6 +170,20 @@ class Emulator {
     const { answered, data } = this.control;
     this.control = null;
     return answered ? Buffer.from(data) : null;
+  }
+
+  busReset() {
+    this.usbReset = false;
+    this.mcu.usbCtrl.resetDevice();
+    while (!this.usbReset) {
+      this.step();
+    }
+  }
+
+  reportsDuring(ms) {
+    const first = this.reports.length;
+    this.run(ms);
+    return this.reports.slice(first);
   }
 
   sendCommand(bytes) {

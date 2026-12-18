@@ -3,7 +3,6 @@ const COMMAND_BITS = 25;
 const REPLY_DELAY_NS = 5_000;
 const IDLE_NS = 20_000;
 
-// Simulated GameCube controller, sharing an open-drain line with the firmware
 class Controller {
   constructor(gpio) {
     this.gpio = gpio;
@@ -102,7 +101,6 @@ class Controller {
     if (hasStop) {
       this.pulses.push({ start, end: start + this.stopBitUs * us });
     } else {
-      // A 0 bit where the stop bit is expected
       this.pulses.push({ start, end: start + 3 * us });
     }
   }

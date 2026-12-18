@@ -15,7 +15,16 @@ The tests are in `tests/emulator`:
 - `controller.js` simulates a GameCube controller;
 - `bootrom.js` downloads the boot ROM.
 
-They cover the USB descriptors, HID requests, OUT endpoint, button and axis conversion, Joybus timings, bad replies, hot-plugging, and LEDs.
+They cover:
+
+- the USB device, configuration, string, HID, and report descriptors, compared byte for byte with the values validated on Nintendo Switch 2;
+- HID class requests, the OUT endpoint, and recovery after a USB bus reset;
+- the 37-byte input report sent every millisecond;
+- button and axis conversion on the four ports;
+- Joybus timings, imprecise controllers, and bad replies;
+- hot-plugging and LEDs.
+
+A change to a descriptor makes the tests fail on purpose. Update the expected values only after testing the change on a console.
 
 To test another build, set `FIRMWARE` to the path of its ELF file and run `npm test` from `tests/emulator`.
 
