@@ -49,4 +49,4 @@ Open the controller-order screen. The firmware uses USB identity `057e:0337` and
 
 ## PC verification
 
-The HID descriptor matches the WUP-028, which is not a standard gamepad: `joy.cpl` and `jstest` are not expected to show its axes and buttons. Use an application that supports the GameCube adapter directly, such as Dolphin.
+On Windows, the adapter uses the standard HID driver, without Zadig or WinUSB. In Dolphin or Slippi, set the ports to "GameCube Adapter for Wii U". The report data is vendor-defined, so `joy.cpl` and `jstest` are not expected to show its axes and buttons.

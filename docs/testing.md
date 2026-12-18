@@ -25,7 +25,7 @@ They cover:
 - Joybus timings, imprecise controllers, and bad replies;
 - hot-plugging and LEDs.
 
-A change to a descriptor makes the tests fail on purpose. Update the expected values only after testing the change on a console.
+A change to a descriptor makes the tests fail on purpose. Update the expected values only after testing the change on a console and on Windows with Dolphin.
 
 To test another build, set `FIRMWARE` to the path of its ELF file and run `npm test` from `tests/emulator`.
 
@@ -35,5 +35,6 @@ The emulator does not reproduce electrical behavior, real controller variations,
 
 1. Each port reads its controller and lights the matching LED.
 2. The Nintendo Switch detects the adapter on the controller-order screen.
-3. Controllers stay connected during a long session.
-4. With a logic analyzer, Joybus pulses last about 1 or 3 microseconds.
+3. On Windows, Dolphin detects the adapter without Zadig.
+4. Controllers stay connected during a long session.
+5. With a logic analyzer, Joybus pulses last about 1 or 3 microseconds.

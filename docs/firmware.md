@@ -23,4 +23,4 @@ A state machine that did not receive a full response is restarted before the nex
 - The report read by the host can be as old as the host polling interval.
 - The controller initialization sequence (`0x00`, `0x41`) is not sent, so WaveBird receivers may not answer.
 - Rumble commands are not forwarded to controllers.
-- The USB descriptor should not be changed without comparing it against a compatible adapter capture.
+- The USB descriptors are locked by the tests. Change them only after testing on a Nintendo Switch and on Windows with Dolphin.
